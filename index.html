@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Burst 11 - Strategic Card Game</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        body { background: #1a1a1a; color: white; text-align: center; font-family: 'Malgun Gothic', sans-serif; }
+        .card { width: 80px; height: 120px; display: inline-flex; align-items: center; 
+                justify-content: center; margin: 5px; border-radius: 12px; cursor: pointer; 
+                font-weight: bold; font-size: 20px; border: 2px solid rgba(255,255,255,0.2); 
+                transition: transform 0.2s; box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+        .card:hover { transform: translateY(-10px); }
+        #board-card { width: 120px; height: 180px; font-size: 40px; border: 4px solid #ffd700; margin-bottom: 20px; }
+        
+        /* 카드 색상 */
+        .red { background: #e74c3c; } .blue { background: #3498db; } 
+        .green { background: #2ecc71; } .yellow { background: #f1c40f; color: #333; }
+        
+        #game-info { margin: 20px; padding: 10px; background: #333; border-radius: 8px; }
+        .btn { padding: 10px 20px; font-size: 16px; cursor: pointer; border-radius: 5px; border: none; background: #ffd700; color: #1a1a1a; font-weight: bold; }
+        .btn-draw { background: #ecf0f1; margin-top: 20px; }
+    </script>
+</head>
+<body>
+    <h1>💥 Burst 11</h1>
+    
+    <div id="login-area">
+        <input type="text" id="nickname" placeholder="닉네임 입력" style="padding:10px;">
+        <button class="btn" onclick="joinGame()">게임 입장</button>
+    </div>
+
+    <div id="game-area" style="display:none;">
+        <div id="game-info">
+            <p>규칙: 바닥과 같은 색 혹은 <b>배수/약수</b>인 카드만 가능! (11장 되면 패배)</p>
+            <button class="btn" onclick="socket.emit('start_game')">게임 시작</button>
+        </div>
+
+        <div id="board">
+            <h3>바닥 카드</h3>
+            <div id="board-card" class="card" style="display:none;"></div>
+        </div>
+
+        <h3>내 카드 (<span id="count">0</span>/10)</h3>
+        <div id="my-hand"></div>
+        <br>
+        <button class="btn btn-draw" onclick="socket.emit('draw_card')">낼 게 없어요 (1장 뽑기)</button>
+    </div>
+
+    <script>
+        const socket = io();
+        
+        function joinGame() {
+            const name = document.getElementById('nickname').value;
+            if(name) {
+                socket.emit('join', {name: name});
+                document.getElementById('login-area').style.display = 'none';
+                document.getElementById('game-area').style.display = 'block';
+            }
+        }
+
+        socket.on('update_hand', (data) => {
+            const handDiv = document.getElementById('my-hand');
+            document.getElementById('count').textContent = data.hand.length;
+            handDiv.innerHTML = '';
+            data.hand.forEach(card => {
+                const div = document.createElement('div');
+                div.className = `card ${card.color}`;
+                div.textContent = card.number;
+                div.onclick = () => socket.emit('play_card', {card: card});
+                handDiv.appendChild(div);
+            });
+        });
+
+        socket.on('update_board', (data) => updateBoard(data.last_card));
+        socket.on('game_ready', (data) => updateBoard(data.last_card));
+
+        function updateBoard(card) {
+            const b = document.getElementById('board-card');
+            b.style.display = 'inline-flex';
+            b.className = `card ${card.color}`;
+            b.textContent = card.number;
+        }
+
+        socket.on('system_msg', (data) => alert(data.msg));
+        socket.on('burst', (data) => { alert(data.msg); location.reload(); });
+        socket.on('game_over', (data) => { alert("축하합니다! 우승자: " + data.winner); location.reload(); });
+    </script>
+</body>
+</html>
+
